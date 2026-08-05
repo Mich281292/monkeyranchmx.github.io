@@ -71,7 +71,7 @@ if (inscriptionForm) {
 // Theme toggle functionality
 const API_BASE_URL = window.location.hostname === 'localhost'
     ? 'http://localhost:3000'
-    : 'https://monkey-ranch-backend.onrender.com';
+    : 'https://monkey-ranch-api.onrender.com';
 const themeToggle = document.getElementById('themeToggle');
 const htmlElement = document.documentElement;
 const body = document.body;
@@ -384,7 +384,7 @@ if (vipForm) {
         submitBtn.textContent = 'Enviando...';
         submitBtn.disabled = true;
 
-        fetch('https://monkey-ranch-api.onrender.com/api/vip', {
+        fetch(`${API_BASE_URL}/api/vip`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -441,30 +441,94 @@ const vipCards = document.querySelectorAll('.vip-card');
 let currentCardIndex = 0;
 
 function updateCarousel() {
+    // Pause any videos on all cards when updating
     vipCards.forEach((card, index) => {
         card.classList.remove('active');
+        const v = card.querySelector('video');
+        if (v && !v.paused) {
+            try { v.pause(); } catch (e) { /* ignore */ }
+        }
         if (index === currentCardIndex) {
             card.classList.add('active');
         }
     });
+    // If the new active card contains a video, reset and play it
+    const newActiveVideo = document.querySelector('.vip-card.active video');
+    if (newActiveVideo) {
+        try {
+            newActiveVideo.currentTime = 0;
+            // Ensure muted so autoplay works in browsers
+            newActiveVideo.muted = true;
+            newActiveVideo.play().catch(() => {});
+        } catch (e) { /* ignore */ }
+    }
+    // After switching, schedule the next automatic advance
+    scheduleNextAdvance();
 }
 
 function nextCard() {
+    // If active card has a video that hasn't ended yet, block advancing
+    const activeVideo = document.querySelector('.vip-card.active video');
+    if (activeVideo && !activeVideo.ended) {
+        return; // do not advance until video ends
+    }
     currentCardIndex = (currentCardIndex + 1) % vipCards.length;
     updateCarousel();
 }
 
 function prevCard() {
+    const activeVideo = document.querySelector('.vip-card.active video');
+    if (activeVideo && !activeVideo.ended) {
+        return; // block backwards as well while video plays
+    }
     currentCardIndex = (currentCardIndex - 1 + vipCards.length) % vipCards.length;
     updateCarousel();
+}
+
+let autoAdvanceTimer = null;
+function clearAutoAdvance() {
+    if (autoAdvanceTimer) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+    }
+}
+
+function scheduleNextAdvance() {
+    clearAutoAdvance();
+    const activeVideo = document.querySelector('.vip-card.active video');
+    if (activeVideo) {
+        // If video already ended, schedule normal timeout
+        if (activeVideo.ended) {
+            autoAdvanceTimer = setTimeout(() => { nextCard(); }, 6000);
+        } else {
+            // Wait for the video to finish, then advance once
+            const onEnded = () => {
+                nextCard();
+            };
+            // Use once listener to avoid duplicates
+            activeVideo.addEventListener('ended', onEnded, { once: true });
+            // As a fallback, also schedule a safety timeout (video duration + 1s)
+            try {
+                const remaining = (activeVideo.duration && !isNaN(activeVideo.duration)) ? Math.max(1000, (activeVideo.duration - activeVideo.currentTime) * 1000 + 1000) : null;
+                if (remaining) {
+                    autoAdvanceTimer = setTimeout(() => { nextCard(); }, remaining);
+                }
+            } catch (e) {
+                // ignore
+            }
+        }
+    } else {
+        // No video on active card — normal auto-advance every 6s
+        autoAdvanceTimer = setTimeout(() => { nextCard(); }, 6000);
+    }
 }
 
 if (prevBtn && nextBtn) {
     prevBtn.addEventListener('click', prevCard);
     nextBtn.addEventListener('click', nextCard);
     
-    // Auto-change cards every 6 seconds
-    setInterval(nextCard, 6000);
+    // Start the auto-advance scheduling
+    scheduleNextAdvance();
 }
 
 // VIP Form show/hide functionality
