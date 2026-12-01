@@ -2072,6 +2072,28 @@ app.post('/api/responsivas', async (req, res) => {
 // GET endpoint for responsiva records (admin)
 app.get('/api/responsivas', async (req, res) => {
     try {
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS responsivas (
+                id SERIAL PRIMARY KEY,
+                nombre VARCHAR(255) NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                telefono VARCHAR(50) NOT NULL,
+                fecha_nacimiento DATE,
+                documento_tipo VARCHAR(100) NOT NULL,
+                documento_numero VARCHAR(100) NOT NULL,
+                direccion TEXT NOT NULL,
+                emergencia_nombre VARCHAR(255) NOT NULL,
+                emergencia_telefono VARCHAR(50) NOT NULL,
+                servicio VARCHAR(100) NOT NULL,
+                observaciones TEXT,
+                consentimiento BOOLEAN NOT NULL DEFAULT FALSE,
+                firma TEXT,
+                fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+
+        await pool.query(`ALTER TABLE responsivas ADD COLUMN IF NOT EXISTS firma TEXT`);
+
         const result = await pool.query(
             'SELECT * FROM responsivas ORDER BY fecha_creacion DESC'
         );
@@ -2085,7 +2107,8 @@ app.get('/api/responsivas', async (req, res) => {
         console.error('Error fetching responsivas:', err);
         return res.status(500).json({
             success: false,
-            message: 'Error al obtener las responsivas'
+            message: 'Error al obtener las responsivas',
+            error: err.message
         });
     }
 });
