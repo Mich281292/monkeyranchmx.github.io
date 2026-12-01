@@ -632,6 +632,65 @@ async function generateAndSaveQR(nombre, email, telefono, codigoId) {
         alert('Error al generar el QR.');
     }
 }
+
+function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatDate(value) {
+            if (!value) return 'N/A';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return escapeHtml(value);
+            return date.toLocaleString('es-MX');
+        }
+
+        async function loadResponsivas() {
+            try {
+                const contentDiv = document.getElementById('responsivasContent');
+                contentDiv.innerHTML = '<div class="loading">⏳ Cargando responsivas...</div>';
+                const response = await fetch(`${API_BASE_URL}/api/responsivas`);
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || 'Error al cargar responsivas');
+                allResponsivas = data.data || [];
+                displayResponsivas(allResponsivas);
+            } catch (error) {
+                document.getElementById('responsivasContent').innerHTML =
+                    `<div class="error">❌ ${escapeHtml(error.message)}</div>`;
+            }
+        }
+
+        function displayResponsivas(responsivas) {
+            const contentDiv = document.getElementById('responsivasContent');
+            if (!responsivas.length) {
+                contentDiv.innerHTML = '<div class="no-contacts">📭 No hay responsivas para mostrar</div>';
+                return;
+            }
+
+            contentDiv.innerHTML = `<div class="contacts-grid">${responsivas.map(item => `
+                <div class="contact-card responsiva-card">
+                    <div class="contact-header">
+                        <div class="contact-name">✍️ ${escapeHtml(item.nombre)}</div>
+                        <div class="contact-date">📅 ${formatDate(item.fecha_creacion)}</div>
+                    </div>
+                    <div class="vip-info">
+                        <div class="vip-field"><strong>Correo</strong><span>${escapeHtml(item.email)}</span></div>
+                        <div class="vip-field"><strong>Teléfono</strong><span>${escapeHtml(item.telefono)}</span></div>
+                        <div class="vip-field"><strong>Fecha de nacimiento</strong><span>${formatDate(item.fecha_nacimiento)}</span></div>
+                        <div class="vip-field"><strong>Identificación</strong><span>${escapeHtml(item.documento_tipo)} — ${escapeHtml(item.documento_numero)}</span></div>
+                        <div class="vip-field"><strong>Dirección</strong><span>${escapeHtml(item.direccion)}</span></div>
+                        <div class="vip-field"><strong>Emergencia</strong><span>${escapeHtml(item.emergencia_nombre)} — ${escapeHtml(item.emergencia_telefono)}</span></div>
+                        <div class="vip-field"><strong>Servicio</strong><span>${escapeHtml(item.servicio)}</span></div>
+                        <div class="vip-field"><strong>Consentimiento</strong><span>${item.consentimiento ? '✅ Aceptado' : '❌ No aceptado'}</span></div>
+                    </div>
+                    ${item.firma ? `<div class="responsiva-signature-box"><strong>Firma digital</strong><img src="${item.firma}" alt="Firma" class="responsiva-signature"></div>` : ''}
+                </div>
+            `).join('')}</div>`;
+        }
 </script>
 <body>
     <!-- Botón flotante inferior con imagen mv.png -->
