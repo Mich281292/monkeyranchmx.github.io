@@ -739,7 +739,7 @@ async function generateAndSaveQR(nombre, email, telefono, codigoId) {
                         alert('No se encontró el contenedor del QR o la imagen.');
                         return;
                     }
-                    // Forzar recarga con crossOrigin
+                    // Forzar recarga with crossOrigin
                     if (!qrImg.complete || qrImg.naturalWidth === 0) {
                         qrImg.crossOrigin = 'anonymous';
                         qrImg.src = qrImg.src; // Forzar recarga
@@ -967,8 +967,8 @@ async function generateAndSaveQR(nombre, email, telefono, codigoId) {
         let proofsMap = {};
         let proofCounter = 0;
 
-        // Cargar datos al iniciar
-        window.addEventListener('DOMContentLoaded', loadAllData);
+        // Cargar datos al iniciar desde el panel autenticado
+        // window.addEventListener('DOMContentLoaded', loadAllData);
 
         // Buscar en tiempo real
         document.getElementById('searchInput').addEventListener('input', filterData);
@@ -1001,7 +1001,7 @@ async function generateAndSaveQR(nombre, email, telefono, codigoId) {
 
         async function loadVip() {
             try {
-                const response = await fetch('/api/vip');
+                const response = await fetch(`${API_BASE_URL}/api/vip`);
                 const data = await response.json();
 
                 if (data.success) {
@@ -1681,7 +1681,7 @@ async function sendCodigoEmail(email, qrCode) {
                         <strong>Precio:</strong> ${escapeHtml(park.precio)}
                         ${proofButtonHtml}
                     </div>
-                    <button class="generate-qr-btn" onclick="generateQRParking(${park.id}, '${escapeHtml(park.nombre)}', '${park.email}', '${park.telefono}')">🔐 Generar QR</button>
+                    <button class="generate-qr-btn" onclick="generateQRParking(${park.id}, '${escapeHtml(park.nombre)}', '${escapeHtml(park.email)}', '${escapeHtml(park.telefono)}')">🔐 Generar QR</button>
                     <button class="delete-btn" onclick="deleteParking(${park.id})">🗑️ Eliminar</button>
                 </div>
             `}).join('');
