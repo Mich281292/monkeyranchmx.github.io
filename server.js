@@ -355,6 +355,29 @@ async function initializeDatabase() {
         
         console.log('Contacts table ready');
 
+        // Responsivas / waiver forms
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS responsivas (
+                id SERIAL PRIMARY KEY,
+                nombre VARCHAR(255) NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                telefono VARCHAR(50) NOT NULL,
+                fecha_nacimiento DATE NOT NULL,
+                documento_tipo VARCHAR(100) NOT NULL,
+                documento_numero VARCHAR(100) NOT NULL,
+                direccion TEXT NOT NULL,
+                emergencia_nombre VARCHAR(255) NOT NULL,
+                emergencia_telefono VARCHAR(50) NOT NULL,
+                servicio VARCHAR(100) NOT NULL,
+                observaciones TEXT,
+                consentimiento BOOLEAN NOT NULL DEFAULT FALSE,
+                firma TEXT,
+                fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        await pool.query(`ALTER TABLE responsivas ADD COLUMN IF NOT EXISTS firma TEXT`);
+        console.log('Responsivas table ready');
+
         // Page visits table
         await pool.query(`
             CREATE TABLE IF NOT EXISTS page_visits (
@@ -1974,14 +1997,97 @@ app.delete('/api/codigos/:id', async (req, res) => {
 app.use(express.static(path.join(__dirname)));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// Global error handler
-app.use((err, req, res, next) => {
-    console.error('Express Error:', err);
-    res.status(500).json({
-        success: false,
-        message: 'Error del servidor',
-        error: err.message
-    });
+// POST endpoint for responsiva / waiver form
+app.post('/api/responsivas', async (req, res) => {
+    const {
+        nombre, email, telefono, fecha_nacimiento, documento_tipo,
+        documento_numero, direccion, emergencia_nombre, emergencia_telefono,
+        servicio, observaciones, consentimiento, firma
+    } = req.body;
+
+    const requiredFields = {
+        nombre, email, telefono, fecha_nacimiento, documento_tipo,
+        documento_numero, direccion, emergencia_nombre, emergencia_telefono, servicio
+    };
+
+    if (Object.values(requiredFields).some(value => !value)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Por favor, completa todos los campos obligatorios'
+        });
+    }
+
+    if (!consentimiento) {
+        return res.status(400).json({
+            success: false,
+            message: 'Debes aceptar la responsiva y las reglas de seguridad'
+        });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Por favor, ingresa un email válido'
+        });
+    }
+
+    if (!firma || !firma.startsWith('data:image/png;base64,')) {
+        return res.status(400).json({
+            success: false,
+            message: 'Por favor, agrega tu firma'
+        });
+    }
+
+    try {
+        const result = await pool.query(
+            `INSERT INTO responsivas (
+                nombre, email, telefono, fecha_nacimiento, documento_tipo,
+                documento_numero, direccion, emergencia_nombre, emergencia_telefono,
+                servicio, observaciones, consentimiento, firma
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            RETURNING id`,
+            [
+                nombre.trim(), email.trim().toLowerCase(), telefono.trim(), fecha_nacimiento,
+                documento_tipo, documento_numero.trim(), direccion.trim(),
+                emergencia_nombre.trim(), emergencia_telefono.trim(), servicio,
+                observaciones ? observaciones.trim() : null, true, firma
+            ]
+        );
+
+        res.status(201).json({
+            success: true,
+            message: 'Carta responsiva guardada correctamente.',
+            id: result.rows[0].id
+        });
+    } catch (err) {
+        console.error('Error inserting responsiva:', err);
+        return res.status(500).json({
+            success: false,
+            message: 'Error al guardar la responsiva'
+        });
+    }
+});
+
+// GET endpoint for responsiva records (admin)
+app.get('/api/responsivas', async (req, res) => {
+    try {
+        const result = await pool.query(
+            'SELECT * FROM responsivas ORDER BY fecha_creacion DESC'
+        );
+
+        res.json({
+            success: true,
+            count: result.rows.length,
+            data: result.rows
+        });
+    } catch (err) {
+        console.error('Error fetching responsivas:', err);
+        return res.status(500).json({
+            success: false,
+            message: 'Error al obtener las responsivas'
+        });
+    }
 });
 
 // 404 handler
