@@ -210,8 +210,9 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label for="documentoNumero">Número de identificación</label>
-                        <input id="documentoNumero" name="documento_numero" type="text" required>
+                        <label for="ineImagen">Fotografía o imagen de tu INE</label>
+                        <input id="ineImagen" name="ine_imagen" type="file" accept="image/jpeg,image/png,image/webp" required>
+                        <img id="inePreview" alt="Vista previa del INE" style="display:none;width:100%;max-height:220px;object-fit:contain;margin-top:10px;border-radius:6px;border:1px solid #b8242f;background:#fff;padding:6px;">
                     </div>
                     <div class="field">
                         <label for="direccion">Dirección</label>
@@ -355,6 +356,16 @@
             data.consentimiento = document.getElementById('consentimiento').checked;
             data.firma = canvas.toDataURL('image/png');
 
+            const ineFile = ineInput.files && ineInput.files[0];
+            if (ineFile) {
+                data.ine_imagen = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(new Error('No se pudo leer la imagen del INE'));
+                    reader.readAsDataURL(ineFile);
+                });
+            }
+
             try {
                 const response = await fetch(`${API_BASE_URL}/api/responsivas`, {
                     method: 'POST',
@@ -377,6 +388,28 @@
                 submitButton.disabled = false;
                 submitButton.textContent = 'Guardar responsiva';
             }
+        });
+
+        const ineInput = document.getElementById('ineImagen');
+        const inePreview = document.getElementById('inePreview');
+
+        ineInput.addEventListener('change', () => {
+            const file = ineInput.files && ineInput.files[0];
+            if (!file) {
+                inePreview.style.display = 'none';
+                inePreview.src = '';
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert('La imagen del INE no debe superar 5 MB.');
+                ineInput.value = '';
+                inePreview.style.display = 'none';
+                return;
+            }
+
+            inePreview.src = URL.createObjectURL(file);
+            inePreview.style.display = 'block';
         });
     </script>
 </body>

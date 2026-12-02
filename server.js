@@ -376,6 +376,7 @@ async function initializeDatabase() {
             )
         `);
         await pool.query(`ALTER TABLE responsivas ADD COLUMN IF NOT EXISTS firma TEXT`);
+        await pool.query(`ALTER TABLE responsivas ADD COLUMN IF NOT EXISTS ine_imagen TEXT`);
         console.log('Responsivas table ready');
 
         // Page visits table
@@ -2001,57 +2002,50 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.post('/api/responsivas', async (req, res) => {
     const {
         nombre, email, telefono, fecha_nacimiento, documento_tipo,
-        documento_numero, direccion, emergencia_nombre, emergencia_telefono,
-        servicio, observaciones, consentimiento, firma
+        direccion, emergencia_nombre, emergencia_telefono,
+        servicio, observaciones, consentimiento, firma, ine_imagen
     } = req.body;
 
-    const requiredFields = {
-        nombre, email, telefono, fecha_nacimiento, documento_tipo,
-        documento_numero, direccion, emergencia_nombre, emergencia_telefono, servicio
-    };
-
-    if (Object.values(requiredFields).some(value => !value)) {
+    if (!nombre || !email || !telefono || !fecha_nacimiento || !documento_tipo ||
+        !direccion || !emergencia_nombre || !emergencia_telefono || !servicio || !ine_imagen) {
         return res.status(400).json({
             success: false,
-            message: 'Por favor, completa todos los campos obligatorios'
+            message: 'Por favor, completa todos los campos obligatorios y agrega la imagen de tu INE'
         });
     }
 
     if (!consentimiento) {
-        return res.status(400).json({
-            success: false,
-            message: 'Debes aceptar la responsiva y las reglas de seguridad'
-        });
+        return res.status(400).json({ success: false, message: 'Debes aceptar la responsiva y las reglas de seguridad' });
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-        return res.status(400).json({
-            success: false,
-            message: 'Por favor, ingresa un email válido'
-        });
+        return res.status(400).json({ success: false, message: 'Por favor, ingresa un email válido' });
     }
 
     if (!firma || !firma.startsWith('data:image/png;base64,')) {
-        return res.status(400).json({
-            success: false,
-            message: 'Por favor, agrega tu firma'
-        });
+        return res.status(400).json({ success: false, message: 'Por favor, agrega tu firma' });
+    }
+
+    if (!/^data:image\/[^;]+;base64,/.test(ine_imagen)) {
+        return res.status(400).json({ success: false, message: 'La imagen del INE no tiene un formato válido' });
     }
 
     try {
+        await pool.query('ALTER TABLE responsivas ADD COLUMN IF NOT EXISTS ine_imagen TEXT');
+
         const result = await pool.query(
             `INSERT INTO responsivas (
                 nombre, email, telefono, fecha_nacimiento, documento_tipo,
-                documento_numero, direccion, emergencia_nombre, emergencia_telefono,
-                servicio, observaciones, consentimiento, firma
+                direccion, emergencia_nombre, emergencia_telefono,
+                servicio, observaciones, consentimiento, firma, ine_imagen
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             RETURNING id`,
             [
                 nombre.trim(), email.trim().toLowerCase(), telefono.trim(), fecha_nacimiento,
-                documento_tipo, documento_numero.trim(), direccion.trim(),
-                emergencia_nombre.trim(), emergencia_telefono.trim(), servicio,
-                observaciones ? observaciones.trim() : null, true, firma
+                documento_tipo, direccion.trim(), emergencia_nombre.trim(),
+                emergencia_telefono.trim(), servicio,
+                observaciones ? observaciones.trim() : null, true, firma, ine_imagen
             ]
         );
 
@@ -2062,10 +2056,7 @@ app.post('/api/responsivas', async (req, res) => {
         });
     } catch (err) {
         console.error('Error inserting responsiva:', err);
-        return res.status(500).json({
-            success: false,
-            message: 'Error al guardar la responsiva'
-        });
+        return res.status(500).json({ success: false, message: 'Error al guardar la responsiva' });
     }
 });
 
@@ -2093,6 +2084,7 @@ app.get('/api/responsivas', async (req, res) => {
         `);
 
         await pool.query(`ALTER TABLE responsivas ADD COLUMN IF NOT EXISTS firma TEXT`);
+        await pool.query(`ALTER TABLE responsivas ADD COLUMN IF NOT EXISTS ine_imagen TEXT`);
 
         const result = await pool.query(
             'SELECT * FROM responsivas ORDER BY fecha_creacion DESC'
