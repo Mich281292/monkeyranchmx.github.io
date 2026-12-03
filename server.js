@@ -217,9 +217,9 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: false
 }));
-app.use(express.json({ limit: '10mb' }));
-app.use(bodyParser.json({ limit: '10mb' }));
-app.use(bodyParser.urlencoded({ limit: '10mb', extended: true }));
+app.use(express.json({ limit: '30mb' }));
+app.use(bodyParser.json({ limit: '30mb' }));
+app.use(bodyParser.urlencoded({ limit: '30mb', extended: true }));
 
 // Request logging middleware for API routes
 app.use((req, res, next) => {
@@ -2037,13 +2037,13 @@ app.post('/api/responsivas', async (req, res) => {
         const result = await pool.query(
             `INSERT INTO responsivas (
                 nombre, email, telefono, fecha_nacimiento, documento_tipo,
-                direccion, emergencia_nombre, emergencia_telefono,
+                documento_numero, direccion, emergencia_nombre, emergencia_telefono,
                 servicio, observaciones, consentimiento, firma, ine_imagen
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
             RETURNING id`,
             [
                 nombre.trim(), email.trim().toLowerCase(), telefono.trim(), fecha_nacimiento,
-                documento_tipo, direccion.trim(), emergencia_nombre.trim(),
+                documento_tipo, '', direccion.trim(), emergencia_nombre.trim(),
                 emergencia_telefono.trim(), servicio,
                 observaciones ? observaciones.trim() : null, true, firma, ine_imagen
             ]
